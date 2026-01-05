@@ -1,63 +1,81 @@
 package com.drypted.creativehotkeyfix.mixin.client;
 
-import net.minecraft.client.MinecraftClient;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-
-import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.item.ItemStack;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(CreativeInventoryScreen.class)
-public abstract class CreativeHotkeyFixMixin extends HandledScreen<CreativeInventoryScreen.CreativeScreenHandler> {
+@Mixin(CreativeModeInventoryScreen.class)
+public abstract class CreativeHotkeyFixMixin extends AbstractContainerScreen<CreativeModeInventoryScreen.ItemPickerMenu>
+{
+    @Shadow
+    private boolean ignoreTextInput;
 
-    @Shadow private boolean ignoreTypedCharacter;
+    public CreativeHotkeyFixMixin(CreativeModeInventoryScreen.ItemPickerMenu abstractContainerMenu, Inventory inventory, Component component)
+    {
+        super(abstractContainerMenu, inventory, component);
+    }
 
-    @Shadow protected abstract boolean isCreativeInventorySlot(Slot slot);
-
-    private CreativeHotkeyFixMixin() { super(null, null, null); }
+    @Shadow
+    protected abstract boolean isCreativeSlot(Slot slot);
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
-    private void creativeHotkeyFix(int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> cir) {
-        if (focusedSlot == null || !focusedSlot.hasStack()) return;
-
+    private void creativeHotkeyFix(int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> cir)
+    {
         // Only apply to creative inventory slots, not player inventory/hotbar
-        if (!this.isCreativeInventorySlot(focusedSlot)) return;
+        if (this.hoveredSlot == null || this.hoveredSlot.hasItem() || !this.isCreativeSlot(this.hoveredSlot))
+        {
+            return;
+        }
 
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        if (player == null)
+        {
+            return;
+        }
 
-        for (int i = 0; i < 9; i++) {
-            if (client.options.hotbarKeys[i].matchesKey(keyCode, scanCode)) {
-                // Clone the item into the hotbar slot directly
-                ItemStack stack = focusedSlot.getStack().copy();
-                stack.setCount(stack.getMaxCount());
-                client.player.getInventory().setStack(i, stack);
-                client.player.getInventory().markDirty();
 
-                // Prevent the character from being typed in the search box
-                this.ignoreTypedCharacter = true;
+        // Hotbar keys (1–9)
+        for (int i = 0; i < 9; i++)
+        {
+            if (minecraft.options.keyHotbarSlots[i].matches(keyCode, scanCode))
+            {
+                ItemStack stack = this.hoveredSlot.getItem().copy();
+                stack.setCount(stack.getMaxStackSize());
 
-                cir.setReturnValue(true); // consume the key
+                player.getInventory().setItem(i, stack);
+                player.getInventory().setChanged();
+
+                // Prevent typing into search box
+                this.ignoreTextInput = true;
+
+                cir.setReturnValue(true);
                 return;
             }
         }
 
-        // Handle offhand key
-        if (client.options.swapHandsKey.matchesKey(keyCode, scanCode)) {
-            ItemStack stack = focusedSlot.getStack().copy();
-            stack.setCount(stack.getMaxCount());
-            client.player.getInventory().offHand.set(0, stack);
-            client.player.getInventory().markDirty();
+        // Offhand key
+        if (minecraft.options.keySwapOffhand.matches(keyCode, scanCode))
+        {
+            ItemStack stack = this.hoveredSlot.getItem().copy();
+            stack.setCount(stack.getMaxStackSize());
 
-            this.ignoreTypedCharacter = true;
+            minecraft.player.getInventory().offhand.set(0, stack);
+            minecraft.player.getInventory().setChanged();
+
+            this.ignoreTextInput = true;
 
             cir.setReturnValue(true);
-            return;
         }
     }
 }

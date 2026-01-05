@@ -3,7 +3,6 @@
 	"package": "com.drypted.creativehotkeyfix.mixin.client",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
-		"ExampleClientMixin",
 		"CreativeHotkeyFixMixin"
 	],
 	"injectors": {
