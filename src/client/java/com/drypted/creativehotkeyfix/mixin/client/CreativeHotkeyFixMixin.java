@@ -10,8 +10,10 @@ public abstract class CreativeHotkeyFixMixin
 {
     // updating a boolean that originally checked if the pressed key was a number key
     // a boolean that is initialized second
-    @ModifyVariable(method = "keyPressed(III)Z", at = @At(value = "STORE"), ordinal = 1)
-    private boolean expandPressingNumber(boolean original, int i, int j, int k)
+    // (method = "keyPressed" without a descriptor works for both the old keyPressed(int, int, int)
+    // signature (1.20.x - 1.21.8) and the newer keyPressed(KeyEvent) signature (26.4+))
+    @ModifyVariable(method = "keyPressed", at = @At(value = "STORE"), ordinal = 1)
+    private boolean expandPressingNumber(boolean original)
     {
         // ignore the number key check entirely
         return true; // since only used in an && condition

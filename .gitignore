@@ -5,6 +5,10 @@ build/
 out/
 classes/
 
+# stonecutter (generated per-version build output and caches)
+.stonecutter/
+versions/*/build/
+
 # eclipse
 
 *.launch
